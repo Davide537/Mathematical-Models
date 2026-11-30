@@ -82,7 +82,7 @@ def aging_a_e(frac):
         a_E = least_squares(residuals, [a0], bounds=([1], [500]),
                             args=(y_target, target_rheo)).x[0]
 
-        results[g] = {"a": a_E}
+        results[g] = a_E
 
     return results
 
@@ -190,8 +190,8 @@ class BuildModel:
             a_fit = aging_a_e(frac)
             a_E_by_age = {
                         'Y': 135 * np.ones(self.num_areas),
-                        'MA': np.linspace(135.5, a_fit['MA']['a'], self.num_areas),
-                        'A': np.linspace(136, a_fit['A']['a'], self.num_areas),
+                        'MA': np.linspace(135.5, a_fit['MA'], self.num_areas),
+                        'A': np.linspace(136, a_fit['A'], self.num_areas),
                         }
 
             try:
