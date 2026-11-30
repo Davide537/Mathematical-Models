@@ -41,5 +41,3 @@ Work is done in Jupyter notebooks that import the Python modules in `WM Model/Ge
 - `Plots/` — analysis notebooks (`Base Heatmap`, `Aging Tasks`, `Analytical Plots`) that drive the generators.
 - `Diagram and Aging factors/` — notebooks fitting f-I curves (`FR aging`) and spine-density decline (`Spine aging`) that produce the aging parameters hard-coded in `BuildModel`; `Diagram generator.py` writes the network schematic SVG (edit its PARAMETERS block).
 - `Fig/` — generated figures. `data/` — input datasets and `.h5` sweep results.
-
-Note: the root `README.md` still refers to `Aging model.ipynb`, which has been replaced by `Generators/BaseModel.py` + the `Plots/` notebooks.
