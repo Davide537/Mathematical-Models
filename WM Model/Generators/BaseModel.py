@@ -1,5 +1,6 @@
 # --- Standard library ---
 import os
+from functools import cache
 
 # Must be set BEFORE importing numpy
 os.environ["OPENBLAS_NUM_THREADS"] = "1"
@@ -15,29 +16,31 @@ import numpy as np
 import pandas as pd
 import scipy.io as sio
 from matplotlib.colors import LinearSegmentedColormap
-from scipy.optimize import brentq, curve_fit
+from scipy.optimize import brentq, least_squares
 
+@cache
 def aging_a_e(frac):
+    """Aged excitatory f-I gain a_E for MA and A, as a fraction `frac` of the
+    measured aging effect. b_E stays at the young value; a_E is fitted jointly
+    to the FR change and the rheobase change (each term dimensionless, equal
+    weight). Same method as `Diagram and Aging factors/FR aging.ipynb`."""
     # ── Data ─────────────────────────────────────────────────────────────
     full_df = pd.read_excel(DATA_DIR / "EPHYS_Aver_byMonkey.xlsx")
     full_df["Age Group"] = full_df["Age Group"].replace({"Aged": "A"})
-    df = full_df.iloc[:, 14:22].copy()  # Only look at the FI and rheobase data
-    rb = full_df[['Age Group', 'rheobase']].copy()
+    df = full_df.iloc[:, 14:22].copy()  # Only look at the FI data
+    rb = full_df[["Age Group", "rheobase"]].copy()
     age_order = ["Y", "MA", "A"]
 
     # Split into ages, averaging
     df["Age Group"] = pd.Categorical(full_df["Age Group"], categories=age_order, ordered=True)
     rb["Age Group"] = pd.Categorical(rb["Age Group"], categories=age_order, ordered=True)
-    rb["rheobase"] = rb["rheobase"] / 1000
 
-    group_mean = df.groupby("Age Group",observed=False).mean()
-    # group_sem = df.groupby("Age Group",observed=False).sem()
-    rheo_mean = rb.groupby("Age Group",observed=False).mean()
-    # rheo_sem = rb.groupby("Age Group",observed=False).sem()
+    group_mean = df.groupby("Age Group", observed=False).mean()
+    rheo_mean = rb.groupby("Age Group", observed=False).mean()["rheobase"]
 
     # Take the Y monkey as baseline
     young_fi = group_mean.loc["Y"].values
-    young_rheo = rheo_mean.loc["Y"].values.squeeze()
+    young_rheo = rheo_mean.loc["Y"]
 
     # ── Model ────────────────────────────────────────────────────────────
     a_Y, b_Y, d_E = 135, 54, 0.308
@@ -46,21 +49,16 @@ def aging_a_e(frac):
         x = a_E * I - b_E
         return x / (1 - np.exp(-d_E * x))
 
-    # 1 Hz rheobase definition
-    def rheobase_1hz(a_E, b_E, I_min=0.0, I_max=2.0):
-        def f(I):
-            return phi_E(I, a_E, b_E) - 1.0
-        try:
-            return brentq(f, I_min, I_max)
-        except ValueError:
-            return np.nan
+    # 1 Hz rheobase: phi_E = 1 at x = a*I - b = x_1, so I_rheo = (b + x_1) / a
+    x_1 = brentq(lambda x: x / (1 - np.exp(-d_E * x)) - 1.0, -50, -1e-6)
 
-    # Define the Y monkey rheobase
-    I_rheo_Y = rheobase_1hz(a_Y, b_Y)
+    def rheobase_1hz(a_E, b_E):
+        return (b_E + x_1) / a_E
 
-    # Define the Y monkey curve
+    # Define the Y monkey curve and rheobase
     xc = np.linspace(0, 1, 500)
     y_young = phi_E(xc, a_Y, b_Y)
+    I_rheo_Y = rheobase_1hz(a_Y, b_Y)
 
     # ── Fit ──────────────────────────────────────────────────────────────
     results = {"Y": {"a": a_Y, "b": b_Y}}
@@ -68,52 +66,28 @@ def aging_a_e(frac):
     for g in ["MA", "A"]:
         # Compute percent change for MA and A with Y as baseline
         pct_fi = np.mean((group_mean.loc[g].values - young_fi) / young_fi * 100)
-        pct_rheo = (rheo_mean.loc[g].values.squeeze() - young_rheo) / young_rheo * 100
+        pct_rheo = (rheo_mean.loc[g] - young_rheo) / young_rheo * 100
 
-        # Define the target values of the curves and rheobase with MA and A aging
-        y_target = y_young * (1 + pct_fi * frac/ 100)
-        # print(y_target)
+        # Define the targets with MA and A aging
+        y_target = y_young * (1 + pct_fi * frac / 100)
         target_rheo = I_rheo_Y * (1 + pct_rheo * frac / 100)
 
-        # (starting guess)
-        a0 = a_Y * (1 + pct_fi / 100)
+        def residuals(p, y_target, target_rheo):
+            a_E = p[0]
+            r_fi = (phi_E(xc, a_E, b_Y) - y_target) / np.sqrt(np.mean(y_target**2) * xc.size)
+            r_rheo = (rheobase_1hz(a_E, b_Y) - target_rheo) / target_rheo
+            return np.r_[r_fi, r_rheo]
 
-        # for each a, solve b such that rheobase matches target
-        def solve_b(a_E):
-            def err(b):
-                r = rheobase_1hz(a_E, b)
-                return r - target_rheo
-            try:
-                return brentq(err, 0.1, 500)
-            except ValueError:
-                return b_Y
-            
-        def constrained_model(I, a_E):
-            b_E = solve_b(a_E)
-            return phi_E(I, a_E, b_E)
+        a0 = a_Y * (1 + pct_fi * frac / 100)  # (starting guess)
+        a_E = least_squares(residuals, [a0], bounds=([1], [500]),
+                            args=(y_target, target_rheo)).x[0]
 
-        try:
-            popt, _ = curve_fit(
-                constrained_model,
-                xc,
-                y_target,
-                p0=[a0],
-                bounds=([0], [500]),
-                maxfev=10000
-            )
-            a_E = popt[0]
-        except RuntimeError:
-            a_E = a0
+        results[g] = {"a": a_E, "b": b_Y}
 
-        b_E = solve_b(a_E)
-
-        results[g] = {"a": a_E, "b": b_E}
-
-        # print(f"{proper_age_labels[g]}: a_E = {a_E:.3f}, b_E = {b_E:.3f}")
     return results
 
 class BuildModel:
-    def __init__(self, J_max = 0.42, G = 0.48, age = "Y", aging_mechanism = None, Jcrit='cutFB', ALPHA=1, frac=0.4):
+    def __init__(self, J_max = 0.42, G = 0.48, age = "Y", aging_mechanism = None, Jcrit='cutFB', ALPHA=1, frac=0.3):
     
         if aging_mechanism == None:
             aging_mechanism = set()
@@ -211,20 +185,13 @@ class BuildModel:
         self.r0_I = 5.5  # Hz
 
         if 'FI' in aging_mechanism:
-# TODO compute frac = 1.5 values and plug them here
-# Test for multiple values, make it a parameter sadly
-            # frac:0.4
-            # a_E_by_age = {
-            #             'Y': 135 * np.ones(self.num_areas),
-            #             'MA': np.linspace(135.5, 139.74557063887, self.num_areas),
-            #             'A': np.linspace(136, 142.24143888819532, self.num_areas),
-            #             }
-
-            # frac:1
+            # a_E at the top of the hierarchy comes from the joint FR + rheobase fit
+            # (aging_a_e); it ramps up along the spine hierarchy from 135.5 (MA) / 136 (A).
+            a_fit = aging_a_e(frac)
             a_E_by_age = {
                         'Y': 135 * np.ones(self.num_areas),
-                        'MA': np.linspace(135.5, 146.78210531849297, self.num_areas),
-                        'A': np.linspace(136, 152.93111856719523, self.num_areas),
+                        'MA': np.linspace(135.5, a_fit['MA']['a'], self.num_areas),
+                        'A': np.linspace(136, a_fit['A']['a'], self.num_areas),
                         }
 
             try:
