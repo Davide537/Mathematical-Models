@@ -41,3 +41,8 @@ Work is done in Jupyter notebooks that import the Python modules in `WM Model/Ge
 - `Plots/` — analysis notebooks (`Base Heatmap`, `Aging Tasks`, `Analytical Plots`) that drive the generators.
 - `Diagram and Aging factors/` — notebooks fitting f-I curves (`FR aging`) and spine-density decline (`Spine aging`) that produce the aging parameters hard-coded in `BuildModel`; `Diagram generator.py` writes the network schematic SVG (edit its PARAMETERS block).
 - `Fig/` — generated figures. `data/` — input datasets and `.h5` sweep results.
+
+## Naming conventions (user preference)
+
+- Give new git branches a clear, descriptive name that says what the work is (e.g. `fi-aging-joint-fr-rheobase-fit`), not an auto-generated or random suffix.
+- Give new files (scripts, figures, data) descriptive names that say what they contain or compare (e.g. `fi_curves_joint_fit_vs_bugged_perc1.png`), not generic ones like `plot.py` or `fi2.py`.
