@@ -24,10 +24,13 @@ Large-scale simulation of working memory dynamics across the macaque cortex, bas
 - 3D rendered visualization of the macaque cortical surface (`brain3d.m`, MATLAB, using the SBA atlas), callable from Python via `matlab.engine`.
 
 **Contents**
-- `Aging model.ipynb` — core model build (`BuildModel`), simulation loop, cortical map / heatmap visualizations, aging & inactivation experiments.
-- `Spine aging.ipynb` — extraction and extrapolation of dendritic spine count data across ages.
-- `FR aging.ipynb` — firing-rate / f-I curve fitting across age groups.
-- `brain3d.m` — MATLAB function for 3D rendering of the macaque cortex with area-level activity overlays.
+- `Generators/` — the model code, imported by the notebooks (run them with `WM Model/` as the working directory):
+  - `BaseModel.py` — `BuildModel`: network construction (connectivity, hierarchy, aging mechanisms `FI` / `spine` / `LG`), the simulation loop (`runsim`, with stimulus, distractor, inhibition and lesion options), and plotting (activity traces, raster, cortical map, 3D brain).
+  - `HeatmapGen.py` — parallel `J_max` × `G` × age sweeps saved to HDF5, plus heatmap and cortical-map overlay plots.
+  - `AnalGen.py` — `Analytical_Search`: single-area fixed-point and phase-portrait analysis.
+  - `brain3d.m`, `brain3d_conn.m` — MATLAB functions for 3D rendering of the macaque cortex with area-level activity / connectivity overlays.
+- `Plots/` — analysis notebooks: `Base Heatmap.ipynb` (parameter sweeps), `Aging Tasks.ipynb` (aging, inactivation and distractor experiments), `Analytical Plots.ipynb` (fixed-point / state diagrams).
+- `Diagram and Aging factors/` — `Spine aging.ipynb` (extraction and extrapolation of dendritic spine count data across ages), `FR aging.ipynb` (firing-rate / f-I curve fitting across age groups), and `Diagram generator.py` (network schematic SVG).
 - `data/` — electrophysiology and spine-count datasets (`.xlsx`), and SBA atlas / connectome data (`.mat`, `.csv`) used for the 3D brain rendering and area parcellation.
 - `Fig/` — generated figures (heatmaps, cortical maps, 3D brain renders, distractor and FR/spine analysis plots).
 
