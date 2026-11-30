@@ -15,7 +15,7 @@ def phi_I(I, g_I, c_1, c_0, r0_I):
     return np.maximum((1 / g_I) * (c_1 * I - c_0) + r0_I, 0)
 
 class Analytical_Search(bm.BuildModel):
-    def __init__(self, J_max=0.42, G=0.48, age="Y", aging_mechanism=None, frac=0.4):
+    def __init__(self, J_max=0.42, G=0.48, age="Y", aging_mechanism=None, frac=0.3):
         super().__init__(J_max, G, age, aging_mechanism, frac)
         self.aging_mechanism = {aging_mechanism} if isinstance(aging_mechanism, str) else (aging_mechanism or set())        
         pass
