@@ -21,7 +21,7 @@ from scipy.optimize import brentq, least_squares
 @cache
 def aging_a_e(frac):
     """Aged excitatory f-I gain a_E for MA and A, as a fraction `frac` of the
-    measured aging effect. b_E stays at the young value; a_E is fitted jointly
+    measured aging effect. Only a_E changes (b_E = 54); it is fitted jointly
     to the FR change and the rheobase change (each term dimensionless, equal
     weight). Same method as `Diagram and Aging factors/FR aging.ipynb`."""
     # ── Data ─────────────────────────────────────────────────────────────
@@ -43,25 +43,25 @@ def aging_a_e(frac):
     young_rheo = rheo_mean.loc["Y"]
 
     # ── Model ────────────────────────────────────────────────────────────
-    a_Y, b_Y, d_E = 135, 54, 0.308
+    a_Y, b_E, d_E = 135, 54, 0.308
 
-    def phi_E(I, a_E, b_E):
+    def phi_E(I, a_E):
         x = a_E * I - b_E
         return x / (1 - np.exp(-d_E * x))
 
     # 1 Hz rheobase: phi_E = 1 at x = a*I - b = x_1, so I_rheo = (b + x_1) / a
     x_1 = brentq(lambda x: x / (1 - np.exp(-d_E * x)) - 1.0, -50, -1e-6)
 
-    def rheobase_1hz(a_E, b_E):
+    def rheobase_1hz(a_E):
         return (b_E + x_1) / a_E
 
     # Define the Y monkey curve and rheobase
     xc = np.linspace(0, 1, 500)
-    y_young = phi_E(xc, a_Y, b_Y)
-    I_rheo_Y = rheobase_1hz(a_Y, b_Y)
+    y_young = phi_E(xc, a_Y)
+    I_rheo_Y = rheobase_1hz(a_Y)
 
     # ── Fit ──────────────────────────────────────────────────────────────
-    results = {"Y": {"a": a_Y, "b": b_Y}}
+    results = {"Y": a_Y}
 
     for g in ["MA", "A"]:
         # Compute percent change for MA and A with Y as baseline
@@ -74,15 +74,15 @@ def aging_a_e(frac):
 
         def residuals(p, y_target, target_rheo):
             a_E = p[0]
-            r_fi = (phi_E(xc, a_E, b_Y) - y_target) / np.sqrt(np.mean(y_target**2) * xc.size)
-            r_rheo = (rheobase_1hz(a_E, b_Y) - target_rheo) / target_rheo
+            r_fi = (phi_E(xc, a_E) - y_target) / np.sqrt(np.mean(y_target**2) * xc.size)
+            r_rheo = (rheobase_1hz(a_E) - target_rheo) / target_rheo
             return np.r_[r_fi, r_rheo]
 
         a0 = a_Y * (1 + pct_fi * frac / 100)  # (starting guess)
         a_E = least_squares(residuals, [a0], bounds=([1], [500]),
                             args=(y_target, target_rheo)).x[0]
 
-        results[g] = {"a": a_E, "b": b_Y}
+        results[g] = {"a": a_E}
 
     return results
 
