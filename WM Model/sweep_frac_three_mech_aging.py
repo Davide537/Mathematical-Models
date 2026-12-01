@@ -111,7 +111,7 @@ def plot_frac_heatmaps(results, fracs, out_path, title_note='coarse grid, 20 tri
             if r == len(fracs) - 1:
                 ax.set_xlabel(r'$J_{max}$')
     fig.colorbar(im, ax=axes, shrink=0.6, label='% Active Areas, mean')
-    fig.suptitle('Three Aging Mechanisms, % Active Areas, mean ({title_note})', fontsize=14)
+    fig.suptitle(f'Three Aging Mechanisms, % Active Areas, mean ({title_note})', fontsize=14)
     fig.savefig(out_path, dpi=110)
 
 
