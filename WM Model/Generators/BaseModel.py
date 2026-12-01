@@ -1,4 +1,5 @@
 # --- Standard library ---
+import functools
 import os
 
 # Must be set BEFORE importing numpy
@@ -112,8 +113,12 @@ def aging_a_e(frac):
         # print(f"{proper_age_labels[g]}: a_E = {a_E:.3f}, b_E = {b_E:.3f}")
     return results
 
+@functools.cache
+def _aging_a_e_cached(frac):
+    return aging_a_e(frac)
+
 class BuildModel:
-    def __init__(self, J_max = 0.42, G = 0.48, age = "Y", aging_mechanism = None, Jcrit='cutFB', ALPHA=1, frac=0.4):
+    def __init__(self, J_max = 0.42, G = 0.48, age = "Y", aging_mechanism = None, Jcrit='cutFB', ALPHA=1, frac=1.0):
     
         if aging_mechanism == None:
             aging_mechanism = set()
@@ -211,20 +216,12 @@ class BuildModel:
         self.r0_I = 5.5  # Hz
 
         if 'FI' in aging_mechanism:
-# TODO compute frac = 1.5 values and plug them here
-# Test for multiple values, make it a parameter sadly
-            # frac:0.4
-            # a_E_by_age = {
-            #             'Y': 135 * np.ones(self.num_areas),
-            #             'MA': np.linspace(135.5, 139.74557063887, self.num_areas),
-            #             'A': np.linspace(136, 142.24143888819532, self.num_areas),
-            #             }
-
-            # frac:1
+            # frac scales the measured % change in f-I gain (frac=1 -> full data effect)
+            a_end = _aging_a_e_cached(frac)
             a_E_by_age = {
                         'Y': 135 * np.ones(self.num_areas),
-                        'MA': np.linspace(135.5, 146.78210531849297, self.num_areas),
-                        'A': np.linspace(136, 152.93111856719523, self.num_areas),
+                        'MA': np.linspace(135.5, a_end['MA']['a'], self.num_areas),
+                        'A': np.linspace(136, a_end['A']['a'], self.num_areas),
                         }
 
             try:
