@@ -66,6 +66,46 @@ def show(results):
             print(f"{j:.2f} " + " ".join(cells))
 
 
+def plot_frac_heatmaps(results, fracs, out_path):
+    """One row per frac, columns Y / MA / A, styled like HeatmapGen.Plot_Heatmaps ('mean').
+
+    Black = every active trial hallucinates (metric is NaN); x = fewer than 40% clean trials.
+    """
+    import matplotlib.pyplot as plt
+    import numpy as np
+
+    ages = {'Y': 'Young', 'MA': 'Middle Aged', 'A': 'Aged'}
+    marked_pairs = [(0.468, 0.21), (0.26, 0.48), (0.23, 0.5)]
+    cmap = plt.get_cmap('Blues').copy()
+    cmap.set_bad('black')
+    fig, axes = plt.subplots(len(fracs), 3, figsize=(16, 3.4 * len(fracs)),
+                             sharex=True, sharey=True, layout='constrained', squeeze=False)
+    for r, frac in enumerate(fracs):
+        for c, age in enumerate(ages):
+            f_key = 0.0 if age == 'Y' else frac
+            Z = np.array([[results[(age, f_key, j, g)][0] for j in J_GRID] for g in G_GRID], float)
+            NH = np.array([[results[(age, f_key, j, g)][2] for j in J_GRID] for g in G_GRID], float)
+            flag = np.isfinite(Z) & (Z > 0) & (NH < 40)
+            ax = axes[r, c]
+            im = ax.pcolormesh(J_GRID, G_GRID, np.ma.masked_invalid(Z), cmap=cmap,
+                               shading='auto', vmin=0, vmax=100)
+            fr, fc = np.where(flag)
+            ax.scatter(np.array(J_GRID)[fc], np.array(G_GRID)[fr], marker='x',
+                       color='black', s=60, linewidths=1.2, zorder=5)
+            for jm, g in marked_pairs:
+                ax.plot(jm, g, marker='x', markersize=5, color='tab:red')
+            ax.axvline(0.4653, color='black', linestyle='--', alpha=0.75)
+            title = f"{ages[age]} WM Network" + ("" if age == 'Y' else f", frac = {frac:.2f}")
+            ax.set_title(title, fontsize=12)
+            if c == 0:
+                ax.set_ylabel('G')
+            if r == len(fracs) - 1:
+                ax.set_xlabel(r'$J_{max}$')
+    fig.colorbar(im, ax=axes, shrink=0.6, label='% Active Areas, mean')
+    fig.suptitle('Three Aging Mechanisms, % Active Areas, mean (coarse grid, 20 trials)', fontsize=14)
+    fig.savefig(out_path, dpi=110)
+
+
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('--fracs', default='0,0.5,1,1.5,2,2.5,3')
