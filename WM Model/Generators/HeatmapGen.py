@@ -40,6 +40,10 @@ def _format_condition_suffix(inhi, distract, lesion):
 
     return ('_' + '_'.join(parts)) if parts else ''
 
+def _mech_str(mech):
+    # sorted: set order changes between Python sessions
+    return mech if isinstance(mech, str) else '_'.join(sorted(mech))
+
 def _run_one(age, J_max, G, mech, trials,
              stim=[4, 4.5, 3, 'V1'],
              inhi=[9, 9.5, 0.3, None],
@@ -51,7 +55,7 @@ def _run_one(age, J_max, G, mech, trials,
 
     suffix = _format_condition_suffix(inhi, distract, lesion)
     key = f"{age}_J{J_max:.2f}_G{G:.2f}{suffix}"
-    tmp_path = DATA_DIR / f"tmp/{key}_{mech}.npy"
+    tmp_path = DATA_DIR / f"tmp/{key}_{_mech_str(mech)}.npy"
     np.save(tmp_path, B.R)
     return {'Age': age, 'G': G, 'J_max': J_max, 'tmp_path': tmp_path,
             'inhi': inhi, 'distract': distract, 'lesion': lesion, 'suffix': suffix}
@@ -105,7 +109,7 @@ def Heatmap_gen(trials=100, mech={'FI', 'spine'}, n_jobs=-1,
 
     # Merge all tmp .npy files into one HDF5
     print('Merging the files')
-    mech_str = '_'.join(mech) if isinstance(mech, set) else mech
+    mech_str = _mech_str(mech)
     cond_suffix = _format_condition_suffix(inhi, distract, lesion)
     h5_path = DATA_DIR /f'heatmap_R_{mech_str}{cond_suffix}.h5'
     merge_to_hdf5(rows, h5_path)
@@ -273,7 +277,7 @@ def Plot_Heatmaps(mech, metric='mean', comb_plot=True,
                    diff=False):
 
     cfg      = METRIC_CFG[metric]
-    mech_str = '_'.join(mech) if isinstance(mech, set) else mech
+    mech_str = _mech_str(mech)
     cond_suffix = _format_condition_suffix(inhi, distract, lesion)
     h5_path  = DATA_DIR / f'heatmap_R_{mech_str}{cond_suffix}.h5'
 
@@ -445,7 +449,7 @@ def plot_cortical_map_overlay(mech,J_max,G,
     """
     
     age_jitter = {'Y': 0, 'MA': 0.01, 'A': 0.02}
-    mech_str = '_'.join(mech) if isinstance(mech, set) else mech
+    mech_str = _mech_str(mech)
     cond_suffix = _format_condition_suffix(inhi, distract, lesion)
     h5_path  = DATA_DIR/ f'heatmap_R_{mech_str}{cond_suffix}.h5'
     title_suffix = f" ({condition_label})" if condition_label else ""
