@@ -36,7 +36,7 @@ Large-scale simulation of working memory dynamics across the macaque cortex, bas
   - `Active areas analysis.ipynb` — how many areas sustain working memory across the `J_max` × `G` landscape, per age and per area.
   - `State diagram exploration.ipynb` — exploratory state-diagram plots.
 - `Diagram and Aging factors/` — `Spine aging.ipynb` (extraction and extrapolation of dendritic spine count data across ages), `FR aging.ipynb` (firing-rate / f-I curve fitting across age groups), and `Diagram generator.py` (network schematic SVG).
-- `data/` — electrophysiology and spine-count datasets (`.xlsx`), SBA atlas / connectome data (`.mat`, `.csv`) used for the 3D brain rendering and area parcellation, and cached analysis results (`.csv`). Sweep results (`.h5`) are not tracked in git.
+- `data/` — electrophysiology and spine-count datasets (`.xlsx`), SBA atlas / connectome data (`.mat`) used for the 3D brain rendering and area parcellation, and cached analysis results (`.csv`, `.pkl`). Sweep results (`.h5`) are not tracked in git. `unused/` keeps older files that no code reads.
 - `Fig/` — generated figures. New figures are saved to the `Fig/` root and then sorted into subfolders:
   - `3dBrain/` — 3D cortical-surface renders.
   - `Aging plots/` — f-I, rheobase and spine-decline plots.

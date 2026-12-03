@@ -45,7 +45,7 @@ Work is done in Jupyter notebooks that import the Python modules in `WM Model/Ge
   - `Active areas analysis` — active areas per grid point, per-area activation frequency and all-or-none activation on the `FI_spine_cutFB` sweep; caches per-point results as CSVs in `data/` (delete a CSV to recompute).
   - `State diagram exploration` — scratch exploration of state diagrams.
 - `Diagram and Aging factors/` — notebooks fitting f-I curves (`FR aging`) and spine-density decline (`Spine aging`) that produce the aging parameters hard-coded in `BuildModel`; `Diagram generator.py` writes the network schematic SVG (edit its PARAMETERS block).
-- `data/` — input datasets, `.h5` sweep results (e.g. `heatmap_R_FI_spine_cutFB.h5`, `heatmap_R_LG.h5`), cached analysis CSVs, and `tmp/` for sweep jobs.
+- `data/` — input datasets, `.h5` sweep results (e.g. `heatmap_R_FI_spine_cutFB.h5`, `heatmap_R_LG.h5`), cached analysis CSVs / `flags.pkl`, `tmp/` for sweep jobs, and `unused/` for older files no code reads (whole-brain mesh CSVs, `seeds*`). `Generators/node_pos.mat` (node positions for `brain3d_conn.m`) is loaded by relative path.
 - `Fig/` — generated figures. **New figures are saved to the `Fig/` root on purpose and sorted into subfolders by hand**, so a re-run never overwrites the kept version — do not redirect `savefig` paths into subfolders. Subfolders:
   - `3dBrain/` — MATLAB cortical-surface renders.
   - `Aging plots/` — f-I, rheobase, spine-decline and J_s aging plots.
