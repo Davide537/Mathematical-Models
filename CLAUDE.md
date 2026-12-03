@@ -30,7 +30,7 @@ Work is done in Jupyter notebooks that import the Python modules in `WM Model/Ge
 
 **`BuildModel.runsim(stim, distract, inhi, trial_length, lesion, trials, save_fac, seed, dtype, I_ext)`** — Euler integration (dt = 0.5 ms) with OU noise; runs `trials` in parallel as an extra array axis. Inputs are lists `[on_s, off_s, strength_nA, area(s)]` (distractor targets E2 of the stimulated area, inhibition targets I). Output `self.R` has shape `(n_saved_timesteps, 90, trials)`, saved every `10 ms * save_fac`. Plotting helpers (`plot_neural_activity`, `firing_rates`, `raster`, `cortical_map`, `brain3d`, `brain3d_conn`) all accept `rates=` to reuse an existing `R`.
 
-**`HeatmapGen`** — parameter sweeps over ages × `J_max` (0.21–0.51) × `G` (0.20–0.50) with joblib. Each job saves a tmp `.npy`; `merge_to_hdf5` writes `data/heatmap_R_{mech}{cond_suffix}.h5` with keys `"{age}/J{J:.2f}_G{G:.2f}{suffix}"` and condition attrs. `_format_condition_suffix(inhi, distract, lesion)` defines the filename/key suffix — readers (`Plot_Heatmaps`, `plot_cortical_map_overlay`) must use the same suffix. Metrics are defined in `compute_metric` / `compute_metric_dist` and `METRIC_CFG`.
+**`HeatmapGen`** — parameter sweeps over ages × `J_max` (0.21–0.51) × `G` (0.20–0.50) with joblib. Each job saves a tmp `.npy`; `merge_to_hdf5` writes `data/heatmap_R_{mech_str}{cond_suffix}.h5` with keys `"{age}/J{J:.2f}_G{G:.2f}{suffix}"` and condition attrs. `_format_condition_suffix(inhi, distract, lesion)` defines the filename/key suffix — readers (`Plot_Heatmaps`, `plot_cortical_map_overlay`) must use the same suffix. `_mech_str(mech)` turns the mechanism set into a name by **sorting** it (`{'spine','FI'}` → `FI_spine`): set order varies between Python sessions, so never put a raw set (or an unsorted join) in a filename. Metrics are defined in `compute_metric` / `compute_metric_dist` and `METRIC_CFG`.
 
 **`AnalGen.Analytical_Search(BuildModel)`** — mean-field/fixed-point analysis of a single area (default `'9/46d'`) as a function of local strength `Js`: phase portraits, fixed-point search with Jacobian stability, critical `Js`, and `grid_gen` for a sweep over the same grid as `HeatmapGen`.
 
@@ -38,9 +38,20 @@ Work is done in Jupyter notebooks that import the Python modules in `WM Model/Ge
 
 ## Other WM Model folders
 
-- `Plots/` — analysis notebooks (`Base Heatmap`, `Aging Tasks`, `Analytical Plots`) that drive the generators.
+- `Plots/` — analysis notebooks that drive the generators (no loose scripts):
+  - `Base Heatmap` — parameter-sweep heatmaps.
+  - `Aging Tasks` — aging, lesion, inhibition and distractor experiments.
+  - `Analytical Plots` — bifurcations, fixed points, J_crit violins, state diagrams.
+  - `Active areas analysis` — active areas per grid point, per-area activation frequency and all-or-none activation on the `FI_spine_cutFB` sweep; caches per-point results as CSVs in `data/` (delete a CSV to recompute).
+  - `State diagram exploration` — scratch exploration of state diagrams.
 - `Diagram and Aging factors/` — notebooks fitting f-I curves (`FR aging`) and spine-density decline (`Spine aging`) that produce the aging parameters hard-coded in `BuildModel`; `Diagram generator.py` writes the network schematic SVG (edit its PARAMETERS block).
-- `Fig/` — generated figures. `data/` — input datasets and `.h5` sweep results.
+- `data/` — input datasets, `.h5` sweep results (e.g. `heatmap_R_FI_spine_cutFB.h5`, `heatmap_R_LG.h5`), cached analysis CSVs, and `tmp/` for sweep jobs.
+- `Fig/` — generated figures. **New figures are saved to the `Fig/` root on purpose and sorted into subfolders by hand**, so a re-run never overwrites the kept version — do not redirect `savefig` paths into subfolders. Subfolders:
+  - `3dBrain/` — MATLAB cortical-surface renders.
+  - `Aging plots/` — f-I, rheobase, spine-decline and J_s aging plots.
+  - `Fixed points/bifurcations/`, `Fixed points/fp heatmaps/` — analytical results.
+  - `Heatmaps/` — `Base/` (incl. `FI+spine/`), `CutFB tests/` (`None`, `cutFB`, `fullcutFB`), `Distractor/`, `Inhibition/`, `Lesion/`, `LG/`.
+  - `Lobes analysis/`, `State diagrams/`, `Young model/` (baseline model figures).
 
 ## Naming conventions (user preference)
 

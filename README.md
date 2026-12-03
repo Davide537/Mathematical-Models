@@ -29,10 +29,20 @@ Large-scale simulation of working memory dynamics across the macaque cortex, bas
   - `HeatmapGen.py` — parallel `J_max` × `G` × age sweeps saved to HDF5, plus heatmap and cortical-map overlay plots.
   - `AnalGen.py` — `Analytical_Search`: single-area fixed-point and phase-portrait analysis.
   - `brain3d.m`, `brain3d_conn.m` — MATLAB functions for 3D rendering of the macaque cortex with area-level activity / connectivity overlays.
-- `Plots/` — analysis notebooks: `Base Heatmap.ipynb` (parameter sweeps), `Aging Tasks.ipynb` (aging, inactivation and distractor experiments), `Analytical Plots.ipynb` (fixed-point / state diagrams).
+- `Plots/` — analysis notebooks:
+  - `Base Heatmap.ipynb` — parameter-sweep heatmaps.
+  - `Aging Tasks.ipynb` — aging, lesion, inhibition and distractor experiments.
+  - `Analytical Plots.ipynb` — bifurcations, fixed points and state diagrams.
+  - `Active areas analysis.ipynb` — how many areas sustain working memory across the `J_max` × `G` landscape, per age and per area.
+  - `State diagram exploration.ipynb` — exploratory state-diagram plots.
 - `Diagram and Aging factors/` — `Spine aging.ipynb` (extraction and extrapolation of dendritic spine count data across ages), `FR aging.ipynb` (firing-rate / f-I curve fitting across age groups), and `Diagram generator.py` (network schematic SVG).
-- `data/` — electrophysiology and spine-count datasets (`.xlsx`), and SBA atlas / connectome data (`.mat`, `.csv`) used for the 3D brain rendering and area parcellation.
-- `Fig/` — generated figures (heatmaps, cortical maps, 3D brain renders, distractor and FR/spine analysis plots).
+- `data/` — electrophysiology and spine-count datasets (`.xlsx`), SBA atlas / connectome data (`.mat`, `.csv`) used for the 3D brain rendering and area parcellation, and cached analysis results (`.csv`). Sweep results (`.h5`) are not tracked in git.
+- `Fig/` — generated figures. New figures are saved to the `Fig/` root and then sorted into subfolders:
+  - `3dBrain/` — 3D cortical-surface renders.
+  - `Aging plots/` — f-I, rheobase and spine-decline plots.
+  - `Fixed points/` — bifurcation diagrams and fixed-point heatmaps.
+  - `Heatmaps/` — sweep heatmaps: `Base/`, `CutFB tests/`, `Distractor/`, `Inhibition/`, `Lesion/`, `LG/`.
+  - `Lobes analysis/`, `State diagrams/`, `Young model/` — cortical maps per lobe, state diagrams, baseline (young) model figures.
 
 ## Applications of PDEs
 
