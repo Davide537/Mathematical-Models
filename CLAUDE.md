@@ -9,7 +9,7 @@ Two independent research sub-projects (no shared code, no build system, no test 
 - `WM Model/` — large-scale rate model of distributed working memory across 30 macaque cortical areas (Mejías & Wang 2022), extended with aging mechanisms (Master's thesis). This is where almost all active work happens.
 - `Applications of PDEs/` — a single notebook (`APDE.ipynb`) of agent-based collective-motion models (population, on-/off-lattice "dancers", avoidance), each with `Showplots`/`Saveframes` options.
 
-Work is done in Jupyter notebooks that import the Python modules in `WM Model/Generators/`. `ruff` is the only tooling in evidence (`ruff check <file>`).
+Work is done in Jupyter notebooks that import the Python modules in `WM Model/Generators/`. There is no linter or other tooling.
 
 ## Running code (WM Model)
 
@@ -22,10 +22,10 @@ Work is done in Jupyter notebooks that import the Python modules in `WM Model/Ge
 
 ## Architecture (WM Model/Generators)
 
-**`BaseModel.BuildModel(J_max, G, age, aging_mechanism, Jcrit, ALPHA, frac)`** — builds the network in `__init__`:
+**`BaseModel.BuildModel(J_max, G, age, aging_mechanism, Jcrit, frac, kappa)`** — builds the network in `__init__`:
 - Loads FLN/SLN connectivity from `data/subgraphData30.mat`; areas are **reordered by spine-count hierarchy**. `self.area_list`, `W_eff`, and rate arrays are in hierarchy ("spine") order; `self.cort_order` / `self.spine_order` convert to/from the original cortical order used by the `.mat` atlas and MATLAB. Use `self.idx('9/46d', ...)` to get indices by area name. Lobe index groups are set as attributes (`self.occipital`, `self.prefrontal`, ...).
 - Three populations per area: **E1, E2 (two competing excitatory pools) and I**, so state vectors have length `3*30 = 90` laid out `[E1 | E2 | I]`, and `W_eff` is a 90×90 block matrix.
-- `aging_mechanism` is a set from `{'FI', 'spine', 'LG'}`; `age` ∈ `{'Y','MA','A'}`. `'FI'` changes the excitatory f-I gain `a_E` (derived from `data/EPHYS_Aver_byMonkey.xlsx`, see `aging_a_e`), `'spine'` scales connectivity by age-dependent spine loss, `'LG'` is a long-range E→E-only scaling.
+- `aging_mechanism` is a set from `{'FI', 'spine', 'LG'}`; `age` ∈ `{'Y','MA','A'}`. `'FI'` changes the excitatory f-I gain `a_E` (derived from `data/EPHYS_Aver_byMonkey.xlsx`, see `aging_a_e`), `'spine'` scales connectivity by age-dependent spine loss, `'LG'` is a long-range E→E-only scaling by `D_LG = 1 - kappa*(1-D)` (`kappa=1`: same loss as `'spine'`; `kappa != 1` adds `_kappa{kappa}` to the `HeatmapGen` file names).
 - `Jcrit='cutFB'` compresses feedback connections when `J_max > 0.4653`.
 
 **`BuildModel.runsim(stim, distract, inhi, trial_length, lesion, trials, save_fac, seed, dtype, I_ext)`** — Euler integration (dt = 0.5 ms) with OU noise; runs `trials` in parallel as an extra array axis. Inputs are lists `[on_s, off_s, strength_nA, area(s)]` (distractor targets E2 of the stimulated area, inhibition targets I). Output `self.R` has shape `(n_saved_timesteps, 90, trials)`, saved every `10 ms * save_fac`. Plotting helpers (`plot_neural_activity`, `firing_rates`, `raster`, `cortical_map`, `brain3d`, `brain3d_conn`) all accept `rates=` to reuse an existing `R`.

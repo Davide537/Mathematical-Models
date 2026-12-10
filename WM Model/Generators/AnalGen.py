@@ -1,6 +1,10 @@
+from itertools import product
+
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 import scipy.optimize
+from joblib import Parallel, delayed
 from matplotlib.lines import Line2D
 from scipy.optimize import brentq
 from tqdm import tqdm

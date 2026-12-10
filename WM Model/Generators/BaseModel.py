@@ -87,7 +87,7 @@ def aging_a_e(frac):
     return results
 
 class BuildModel:
-    def __init__(self, J_max = 0.42, G = 0.48, age = "Y", aging_mechanism = None, Jcrit='cutFB', ALPHA=1, frac=0.3):
+    def __init__(self, J_max = 0.42, G = 0.48, age = "Y", aging_mechanism = None, Jcrit='cutFB', frac=0.3, kappa=1.0):
     
         if aging_mechanism == None:
             aging_mechanism = set()
@@ -230,7 +230,7 @@ class BuildModel:
         # Long-range coupling strength
         mu_EE = G  
         Z = 2 * self.c_1 * self.tau_GABA * self.gamma_i * self.g_E_I / (self.c_1 * self.tau_GABA * self.gamma_i * self.g_I_I - self.g_I)    # constant to maintain EI balance; Eq. 21
-        mu_IE = ALPHA * G / Z
+        mu_IE = G / Z
 
         # Compress FLN (fraction of labelled neurons)
         if Jcrit == 'cutFB' and J_max > 0.4653:
@@ -253,30 +253,12 @@ class BuildModel:
         LR_EE_gradient = self.g_E_self / np.max(self.g_E_self)
         W_E_eff = mu_EE * LR_EE_gradient[:, np.newaxis] * W_E 
 
-        if 'spine' in aging_mechanism:
+        if 'spine' in aging_mechanism or 'LG' in aging_mechanism:
+            # Fraction of spines left per area (fit in 'Spine aging.ipynb')
             D_by_age = {
                 'Y': np.ones_like(self.hierarchy),
                 'MA': 0.825 - 0.009 * np.arange(self.num_areas),
                 'A':  0.874 - 0.017 * np.arange(self.num_areas),
-            } 
-
-            try:
-                D = D_by_age[age]
-            except KeyError:
-                raise ValueError(f"Unknown age: {age}")
-
-            self.g_E_self += (self.g_E_self - self.g_E_self_min) * (D-1) 
-            self.D = D
-        
-        # Compute effective connectivity matrix for inhibitory connections
-        LR_IE_gradient = self.g_I_E / np.max(self.g_I_E)
-        W_I_eff = mu_IE * LR_IE_gradient[:, np.newaxis] * W_I 
-
-        if 'LG' in aging_mechanism:
-            D_by_age = {
-                'Y': np.ones_like(self.hierarchy),
-                'MA': 0.825 - 0.009 * np.arange(self.num_areas),
-                'A': 0.874 - 0.017 * np.arange(self.num_areas),
             }
 
             try:
@@ -284,7 +266,18 @@ class BuildModel:
             except KeyError:
                 raise ValueError(f"Unknown age: {age}")
 
-            W_E_eff *= D[:, np.newaxis] # only affect excitatory connections
+        if 'spine' in aging_mechanism:
+            self.g_E_self += (self.g_E_self - self.g_E_self_min) * (D-1)
+            self.D = D
+        
+        # Compute effective connectivity matrix for inhibitory connections
+        LR_IE_gradient = self.g_I_E / np.max(self.g_I_E)
+        W_I_eff = mu_IE * LR_IE_gradient[:, np.newaxis] * W_I 
+
+        if 'LG' in aging_mechanism:
+            # Long-range loss is kappa times the local loss; Y stays at 1 for any kappa
+            self.D_LG = D + (1 - kappa) * (1 - D)  # = 1 - kappa*(1-D), exact D at kappa=1
+            W_E_eff *= self.D_LG[:, np.newaxis] # only affect excitatory connections
 
         np.fill_diagonal(W_E_eff, self.g_E_self)  # include regular local weights back into connectivity matrix
         np.fill_diagonal(W_I_eff, self.g_I_E)
@@ -545,7 +538,6 @@ class BuildModel:
     def plot_neural_activity(self, selection=None, rates=None, rates_info = [20, 4, 4.5], diff=False, paper_orientation=False, title = None):
         if rates is not None:
             self.R = rates
-            self.dt_rate = self.R.shape[0]
             self.trials = self.R.shape[-1]
             self.trial_length, self.stim_on, self.stim_off = rates_info
 
@@ -667,14 +659,15 @@ class BuildModel:
             ylabels = [['E1', 'E2' , 'I'][i//self.num_areas] if i % self.num_areas == 15 else '' for i in range(pops*self.num_areas)]
             plt.yticks(np.arange(0,pops*self.num_areas), labels=ylabels, size='xx-small')
 
-        plt.axvline(int(self.stim_on / self.dt_rate), color='black', ls=':')
-        plt.axvline(int(self.stim_off / self.dt_rate), color='black', ls=':')
+        fs = self.R.shape[0] / self.trial_length  # saved samples per s (dt_rate * save_fac apart)
+        plt.axvline(int(self.stim_on * fs), color='black', ls=':')
+        plt.axvline(int(self.stim_off * fs), color='black', ls=':')
         for i in range(1,pops):
             plt.axhline(i*self.num_areas-0.5, color='black', ls=':', alpha=0.2)
         plt.ylabel('Brain area')
         plt.xlabel('time (s)')
 
-        plt.xticks(np.arange(0,self.R.shape[0]+100,100), labels=np.arange(0,self.trial_length+1,1))
+        plt.xticks(np.arange(0,self.trial_length+1,1) * fs, labels=np.arange(0,self.trial_length+1,1))
         plt.colorbar(label='firing rate')
 
 

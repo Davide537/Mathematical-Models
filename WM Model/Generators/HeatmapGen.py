@@ -1,5 +1,6 @@
 import Generators.BaseModel as bm
 import contextlib
+import inspect
 import os
 from itertools import product
 
@@ -40,24 +41,32 @@ def _format_condition_suffix(inhi, distract, lesion):
 
     return ('_' + '_'.join(parts)) if parts else ''
 
-def _mech_str(mech):
-    # sorted: set order changes between Python sessions
-    return mech if isinstance(mech, str) else '_'.join(sorted(mech))
+FRAC_DEFAULT = inspect.signature(bm.BuildModel).parameters['frac'].default
 
-def _run_one(age, J_max, G, mech, trials,
+def _mech_str(mech, kappa=1.0, frac=FRAC_DEFAULT):
+    # sorted: set order changes between Python sessions
+    s = mech if isinstance(mech, str) else '_'.join(sorted(mech))
+    # kappa only acts on LG, frac only on FI; defaults keep the existing filenames
+    if 'FI' in mech and frac != FRAC_DEFAULT:
+        s += f"_frac{frac:g}"
+    if 'LG' in mech and kappa != 1:
+        s += f"_kappa{kappa:g}"
+    return s
+
+def _run_one(age, J_max, G, mech, trials, kappa=1.0, frac=FRAC_DEFAULT,
              stim=[4, 4.5, 3, 'V1'],
              inhi=[9, 9.5, 0.3, None],
              distract=[9, 9.5, 0],
              lesion=[False, None]):
-    B = bm.BuildModel(J_max=J_max, G=G, aging_mechanism=mech, age=age)
+    B = bm.BuildModel(J_max=J_max, G=G, aging_mechanism=mech, age=age, kappa=kappa, frac=frac)
     B.runsim(stim=stim, inhi=inhi, distract=distract, lesion=lesion,
              trials=trials, trial_length=20, save_fac=10)
 
     suffix = _format_condition_suffix(inhi, distract, lesion)
     key = f"{age}_J{J_max:.2f}_G{G:.2f}{suffix}"
-    tmp_path = DATA_DIR / f"tmp/{key}_{_mech_str(mech)}.npy"
+    tmp_path = DATA_DIR / f"tmp/{key}_{_mech_str(mech, kappa, frac)}.npy"
     np.save(tmp_path, B.R)
-    return {'Age': age, 'G': G, 'J_max': J_max, 'tmp_path': tmp_path,
+    return {'Age': age, 'G': G, 'J_max': J_max, 'kappa': kappa, 'frac': frac, 'tmp_path': tmp_path,
             'inhi': inhi, 'distract': distract, 'lesion': lesion, 'suffix': suffix}
 
 # After parallel section — merge into one HDF5
@@ -71,6 +80,8 @@ def merge_to_hdf5(rows, h5_path):
             f[key].attrs['age']   = row['Age']
             f[key].attrs['J_max'] = row['J_max']
             f[key].attrs['G']     = row['G']
+            f[key].attrs['kappa'] = row['kappa']
+            f[key].attrs['frac']  = row['frac']
 
             on, off, strength, areas = row['inhi']
             f[key].attrs['inhi_on']       = on
@@ -89,11 +100,14 @@ def merge_to_hdf5(rows, h5_path):
             os.remove(row['tmp_path'])  # clean up
 
 def Heatmap_gen(trials=100, mech={'FI', 'spine'}, n_jobs=-1,
-                 inhi=[9, 9.5, 0.3, None], lesion=[False, None], distract=[9, 9.5, 0]):
+                 inhi=[9, 9.5, 0.3, None], lesion=[False, None], distract=[9, 9.5, 0], kappa=1.0,
+                 frac=FRAC_DEFAULT):
     """
     n_jobs: -1 = use all cores, -2 = all cores minus one, 8 = exactly 8, etc.
     inhi: [start(s), end(s), strength(nA), area(s)] — leave areas=None for no inhibition (default/base case)
     lesion: [perm(bool), area(s)] — leave area(s)=None for no lesion (default/base case)
+    kappa: LG loss as a fraction of the local spine loss (1 = same as 'spine')
+    frac: fraction of the measured f-I aging effect used by FI
     """
     os.makedirs(DATA_DIR /'tmp', exist_ok=True)
 
@@ -104,12 +118,12 @@ def Heatmap_gen(trials=100, mech={'FI', 'spine'}, n_jobs=-1,
     tasks = list(product(ages, j_maxes, Gs))   # 1488 combinations
     print(f"Total tasks: {len(tasks)}")
     rows = Parallel(n_jobs=n_jobs, verbose=10, backend='loky')(
-        delayed(_run_one)(age, j_max, G, mech, trials, inhi=inhi, lesion=lesion, distract=distract)
+        delayed(_run_one)(age, j_max, G, mech, trials, kappa=kappa, frac=frac, inhi=inhi, lesion=lesion, distract=distract)
         for age, j_max, G in tasks)
 
     # Merge all tmp .npy files into one HDF5
     print('Merging the files')
-    mech_str = _mech_str(mech)
+    mech_str = _mech_str(mech, kappa, frac)
     cond_suffix = _format_condition_suffix(inhi, distract, lesion)
     h5_path = DATA_DIR /f'heatmap_R_{mech_str}{cond_suffix}.h5'
     merge_to_hdf5(rows, h5_path)
@@ -274,10 +288,12 @@ def Plot_Heatmaps(mech, metric='mean', comb_plot=True,
                    distract=[9, 9.5, 0],
                    lesion=[False, None],
                    condition_label=None,
-                   diff=False):
+                   diff=False,
+                   kappa=1.0,
+                   frac=FRAC_DEFAULT):
 
     cfg      = METRIC_CFG[metric]
-    mech_str = _mech_str(mech)
+    mech_str = _mech_str(mech, kappa, frac)
     cond_suffix = _format_condition_suffix(inhi, distract, lesion)
     h5_path  = DATA_DIR / f'heatmap_R_{mech_str}{cond_suffix}.h5'
 
@@ -298,6 +314,12 @@ def Plot_Heatmaps(mech, metric='mean', comb_plot=True,
             }
     if type(mech) == set:
         mech = frozenset(mech)
+    params = []
+    if 'FI' in mech and frac != FRAC_DEFAULT:
+        params.append(f"frac = {frac:g}")
+    if 'LG' in mech and kappa != 1:
+        params.append(f"κ = {kappa:g}")
+    mech_label = full_mech[mech] + (f" ({', '.join(params)})" if params else "")
 
     ages    = ['Y', 'MA', 'A']
     j_maxes = [round(i * 0.01 + 0.21, 2) for i in range(31)]
@@ -339,7 +361,7 @@ def Plot_Heatmaps(mech, metric='mean', comb_plot=True,
         if diff:
             fig.suptitle(f'{metric_label}{title_suffix}', fontsize=14, x=0.5, ha='center')
         else:
-            fig.suptitle(f'{full_mech[mech]}, {metric_label}{title_suffix}', fontsize=14, x=0.5, ha='center')
+            fig.suptitle(f'{mech_label}, {metric_label}{title_suffix}', fontsize=14, x=0.5, ha='center')
 
     # In diff mode we already have all data in `all_diffs`; in absolute mode we stream from h5.
     # Use a null-context so the same loop body works whether or not a live h5.File is open.
@@ -377,8 +399,8 @@ def Plot_Heatmaps(mech, metric='mean', comb_plot=True,
             
             if not comb_plot:
                 fig, ax = plt.subplots(1, 1, figsize=(7, 4))
-                subtitle = f"\n{metric_label} of {full_mech[mech_str]}{title_suffix}" if diff \
-                           else f"\nwith {full_mech[mech_str]}{title_suffix}"
+                subtitle = f"\n{metric_label} of {mech_label}{title_suffix}" if diff \
+                           else f"\nwith {mech_label}{title_suffix}"
                 ax.set_title(f"{full_ages[age]} WM Network{subtitle}", fontsize=13)
             else:
                 ax = axes[i]
@@ -440,7 +462,9 @@ def plot_cortical_map_overlay(mech,J_max,G,
                             inhi=[9, 9.5, 0.3, None],
                             distract=[9, 9.5, 0],
                             lesion=[False, None],
-                            condition_label=None):
+                            condition_label=None,
+                            kappa=1.0,
+                            frac=FRAC_DEFAULT):
     """
     inhi/lesion: same spec as Heatmap_gen — leave at defaults for the base case
                  (no inhibition, no lesion), matching the .h5 file produced without them.
@@ -449,7 +473,7 @@ def plot_cortical_map_overlay(mech,J_max,G,
     """
     
     age_jitter = {'Y': 0, 'MA': 0.01, 'A': 0.02}
-    mech_str = _mech_str(mech)
+    mech_str = _mech_str(mech, kappa, frac)
     cond_suffix = _format_condition_suffix(inhi, distract, lesion)
     h5_path  = DATA_DIR/ f'heatmap_R_{mech_str}{cond_suffix}.h5'
     title_suffix = f" ({condition_label})" if condition_label else ""
