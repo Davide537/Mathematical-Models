@@ -133,6 +133,60 @@ def Heatmap_gen(trials=100, mech={'FI', 'spine'}, n_jobs=-1,
     merge_to_hdf5(rows, h5_path)
     print(f"R saved to {h5_path}")
 
+def _is_counted(R):
+    val, flag = compute_metric(R, 'mean')
+    return val > 0 and not flag
+
+def _metric_one(age, J_max, G, mech, trials, kappa, fi_aging_scale, stim=[4, 4.5, 3, 'V1'], n_boot=0):
+    B = bm.BuildModel(J_max=J_max, G=G, aging_mechanism=mech, age=age, kappa=kappa, fi_aging_scale=fi_aging_scale)
+    B.runsim(stim=stim, trials=trials, trial_length=20, save_fac=10)
+    val, flag = compute_metric(B.R, 'mean')
+    row = {'kappa': kappa, 'fi_aging_scale': fi_aging_scale, 'age': age, 'J_max': J_max, 'G': G, 'val': val, 'flag': flag}
+    if n_boot:  # P(point counted) when the trials are resampled with replacement
+        idx = np.random.default_rng().integers(0, trials, size=(n_boot, trials))
+        row['p_boot'] = np.mean([_is_counted(B.R[:, :, i]) for i in idx])
+    return row
+
+def FI_scale_sweep_gen(kappas, scales, csv_path, trials=25, mech={'FI', 'spine', 'LG'},
+                   ages=['MA', 'A'], n_jobs=-1):
+    """
+    Same grid as Heatmap_gen for every (kappa, fi_aging_scale), but keeps only compute_metric(R, 'mean')
+    per point (R is not saved: too large for 55 sweeps). Appends one sweep at a time to
+    csv_path and skips sweeps already in it, so an interrupted run resumes.
+    """
+    j_maxes = [round(i * 0.01 + 0.21, 2) for i in range(31)]
+    Gs      = [round(j * 0.02 + 0.2,  2) for j in range(16)]
+    done = pd.read_csv(csv_path)[['kappa', 'fi_aging_scale']].drop_duplicates() if Path(csv_path).exists() else None
+
+    for kappa, fi_aging_scale in product(kappas, scales):
+        if done is not None and ((done.kappa == kappa) & (done.fi_aging_scale == fi_aging_scale)).any():
+            continue
+        print(f"kappa = {kappa:g}, fi_aging_scale = {fi_aging_scale:g}", flush=True)
+        rows = Parallel(n_jobs=n_jobs, backend='loky')(
+            delayed(_metric_one)(age, j_max, G, mech, trials, kappa, fi_aging_scale)
+            for age, j_max, G in product(ages, j_maxes, Gs))
+        pd.DataFrame(rows).to_csv(csv_path, mode='a', header=not Path(csv_path).exists(), index=False)
+
+def FI_scale_noise_gen(kappa, scales, n_reps, csv_path, trials=50, n_boot=200, mech={'FI', 'spine', 'LG'},
+                       ages=['MA', 'A'], n_jobs=-1):
+    """
+    n_reps independent repeats of the FI_scale_sweep_gen grid at fixed kappa, each with a per-point
+    bootstrap over trials (p_boot), to measure the noise of the active-point count. Resumes like
+    FI_scale_sweep_gen, keyed on (fi_aging_scale, rep).
+    """
+    j_maxes = [round(i * 0.01 + 0.21, 2) for i in range(31)]
+    Gs      = [round(j * 0.02 + 0.2,  2) for j in range(16)]
+    done = pd.read_csv(csv_path)[['fi_aging_scale', 'rep']].drop_duplicates() if Path(csv_path).exists() else None
+
+    for rep, fi_aging_scale in product(range(n_reps), scales):
+        if done is not None and ((done.fi_aging_scale == fi_aging_scale) & (done.rep == rep)).any():
+            continue
+        print(f"kappa = {kappa:g}, fi_aging_scale = {fi_aging_scale:g}, rep = {rep}", flush=True)
+        rows = Parallel(n_jobs=n_jobs, backend='loky')(
+            delayed(_metric_one)(age, j_max, G, mech, trials, kappa, fi_aging_scale, n_boot=n_boot)
+            for age, j_max, G in product(ages, j_maxes, Gs))
+        pd.DataFrame(rows).assign(rep=rep).to_csv(csv_path, mode='a', header=not Path(csv_path).exists(), index=False)
+
 def compute_metric(R, metric):    
     # Remove zero trials
     mean_fr_E1_post = np.mean(R[-50:, :30], axis=0)       # Compute the mean fr at the end of the trial
