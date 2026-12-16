@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="392" viewBox="0 0 640 392" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <rect width="640" height="392" fill="#ffffff"/>
+  <text x="20" y="28" font-size="15" font-weight="bold" fill="#222">Areas not in the 30-area model, by lobe</text>
+  <rect x="20" y="44" width="600" height="30" fill="#e8eef5"/>
+  <g font-weight="bold" fill="#222">
+    <text x="32" y="64">Area</text><text x="112" y="64">Lobe</text><text x="222" y="64">Basis</text>
+  </g>
+  <g fill="#f6f8fb">
+    <rect x="20" y="102" width="600" height="28"/>
+    <rect x="20" y="158" width="600" height="28"/>
+    <rect x="20" y="214" width="600" height="28"/>
+    <rect x="20" y="270" width="600" height="28"/>
+    <rect x="20" y="326" width="600" height="28"/>
+  </g>
+  <g fill="#222">
+    <text x="32" y="93">1</text><text x="112" y="93">Parietal</text><text x="222" y="93">Primary somatosensory (area 2 is Parietal)</text>
+    <text x="32" y="121">3</text><text x="112" y="121">Parietal</text><text x="222" y="121">Primary somatosensory</text>
+    <text x="32" y="149">V6</text><text x="112" y="149">Occipital</text><text x="222" y="149">With V1/V2/V4 (parieto-occipital in some schemes)</text>
+    <text x="32" y="177">F4</text><text x="112" y="177">Frontal</text><text x="222" y="177">Premotor, like F2/F5/F7</text>
+    <text x="32" y="205">F3</text><text x="112" y="205">Frontal</text><text x="222" y="205">Supplementary motor area</text>
+    <text x="32" y="233">25</text><text x="112" y="233">Frontal</text><text x="222" y="233">Subgenual cingulate (24c, 10 are Frontal)</text>
+    <text x="32" y="261">32</text><text x="112" y="261">Frontal</text><text x="222" y="261">Pregenual cingulate</text>
+    <text x="32" y="289">9</text><text x="112" y="289">Prefrontal</text><text x="222" y="289">Dorsolateral PFC, beside 9/46d, 9/46v, 8B</text>
+    <text x="32" y="317">45A</text><text x="112" y="317">Prefrontal</text><text x="222" y="317">Ventrolateral PFC</text>
+    <text x="32" y="345">OPRO</text><text x="112" y="345">Frontal</text><text x="222" y="345">Orbital periallocortex (near insula; least certain)</text>
+  </g>
+  <line x1="20" y1="354" x2="620" y2="354" stroke="#999" stroke-width="1"/>
+  <text x="20" y="376" font-size="11" fill="#555">Model area absent from the other list: F1 (Frontal). Lobes inferred from anatomy.</text>
+</svg>
