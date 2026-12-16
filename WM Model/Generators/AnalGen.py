@@ -1,4 +1,7 @@
+import os
 from itertools import product
+
+import joblib
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -278,12 +281,27 @@ class Analytical_Search(bm.BuildModel):
 
         return S, R
 
+GRID_TMP_DIR = bm.DATA_DIR / 'tmp_grid'
+
+def _grid_path(age, j_max, G, aging_mechanism):
+    # sorted: set order varies between Python sessions
+    mech_str = '_'.join(sorted(aging_mechanism)) if aging_mechanism else 'None'
+    return GRID_TMP_DIR / f"{mech_str}_{age}_J{j_max:.2f}_G{G:.2f}.pkl"
+
 def run_regime(age, j_max, G, aging_mechanism):
+    path = _grid_path(age, j_max, G, aging_mechanism)
+    if path.exists():  # resume: reuse points finished before an interruption
+        return joblib.load(path)
     Setup = Analytical_Search(aging_mechanism=aging_mechanism, age=age, G=G, J_max=j_max)
     S, R = Setup.fixedpoint_computation_all()
-    return {'J_max': j_max, 'G': G, 'val': len(S), 'age': age, 'R': R}
+    row = {'J_max': j_max, 'G': G, 'val': len(S), 'age': age, 'R': R}
+    part = path.with_suffix('.part')
+    joblib.dump(row, part)
+    os.replace(part, path)  # atomic rename: a crash never leaves a truncated file
+    return row
 
 def grid_gen(mech={'FI', 'spine'}):
+    os.makedirs(GRID_TMP_DIR, exist_ok=True)
     ages    = ['Y', 'MA', 'A']
     j_maxes = [round(i * 0.01 + 0.21, 2) for i in range(31)]
     Gs      = [round(j * 0.02 + 0.2,  2) for j in range(16)]
@@ -293,6 +311,9 @@ def grid_gen(mech={'FI', 'spine'}):
         delayed(run_regime)(age, j_max, G, mech)
         for age, j_max, G in tasks)
 
+    # clean up only after a complete grid, like merge_to_hdf5
+    for age, j_max, G in tasks:
+        os.remove(_grid_path(age, j_max, G, mech))
     return pd.DataFrame(rows)
     pass
 

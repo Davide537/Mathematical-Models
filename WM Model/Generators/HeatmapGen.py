@@ -58,14 +58,18 @@ def _run_one(age, J_max, G, mech, trials, kappa=1.0, fi_aging_scale=FI_AGING_SCA
              inhi=[9, 9.5, 0.3, None],
              distract=[9, 9.5, 0],
              lesion=[False, None]):
-    B = bm.BuildModel(J_max=J_max, G=G, aging_mechanism=mech, age=age, kappa=kappa, fi_aging_scale=fi_aging_scale)
-    B.runsim(stim=stim, inhi=inhi, distract=distract, lesion=lesion,
-             trials=trials, trial_length=20, save_fac=10)
-
     suffix = _format_condition_suffix(inhi, distract, lesion)
     key = f"{age}_J{J_max:.2f}_G{G:.2f}{suffix}"
-    tmp_path = DATA_DIR / f"tmp/{key}_{_mech_str(mech, kappa, fi_aging_scale)}.npy"
-    np.save(tmp_path, B.R)
+    # trials in the name: a resumed run never reuses points from a run with another trial count
+    tmp_path = DATA_DIR / f"tmp/{key}_{_mech_str(mech, kappa, fi_aging_scale)}_tr{trials}.npy"
+    if not tmp_path.exists():  # resume: skip points finished before an interruption
+        B = bm.BuildModel(J_max=J_max, G=G, aging_mechanism=mech, age=age, kappa=kappa, fi_aging_scale=fi_aging_scale)
+        B.runsim(stim=stim, inhi=inhi, distract=distract, lesion=lesion,
+                 trials=trials, trial_length=20, save_fac=10)
+        part = tmp_path.with_suffix('.part')
+        with open(part, 'wb') as fh:
+            np.save(fh, B.R)
+        os.replace(part, tmp_path)  # atomic rename: a crash never leaves a truncated .npy
     return {'Age': age, 'G': G, 'J_max': J_max, 'kappa': kappa, 'fi_aging_scale': fi_aging_scale, 'tmp_path': tmp_path,
             'inhi': inhi, 'distract': distract, 'lesion': lesion, 'suffix': suffix}
 
