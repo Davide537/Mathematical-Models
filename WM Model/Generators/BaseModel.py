@@ -19,9 +19,9 @@ from matplotlib.colors import LinearSegmentedColormap
 from scipy.optimize import brentq, least_squares
 
 @cache
-def aging_a_e(frac):
-    """Aged excitatory f-I gain a_E for MA and A, as a fraction `frac` of the
-    measured aging effect. Only a_E changes (b_E = 54); it is fitted jointly
+def aging_a_e(fi_aging_scale):
+    """Aged excitatory f-I gain a_E for MA and A, scaled by `fi_aging_scale`
+    (0 = none, 1 = measured aging effect). Only a_E changes (b_E = 54); it is fitted jointly
     to the FR change and the rheobase change (each term dimensionless, equal
     weight). Same method as `Diagram and Aging factors/FR aging.ipynb`."""
     # ── Data ─────────────────────────────────────────────────────────────
@@ -69,8 +69,8 @@ def aging_a_e(frac):
         pct_rheo = (rheo_mean.loc[g] - young_rheo) / young_rheo * 100
 
         # Define the targets with MA and A aging
-        y_target = y_young * (1 + pct_fi * frac / 100)
-        target_rheo = I_rheo_Y * (1 + pct_rheo * frac / 100)
+        y_target = y_young * (1 + pct_fi * fi_aging_scale / 100)
+        target_rheo = I_rheo_Y * (1 + pct_rheo * fi_aging_scale / 100)
 
         def residuals(p, y_target, target_rheo):
             a_E = p[0]
@@ -78,7 +78,7 @@ def aging_a_e(frac):
             r_rheo = (rheobase_1hz(a_E) - target_rheo) / target_rheo
             return np.r_[r_fi, r_rheo]
 
-        a0 = a_Y * (1 + pct_fi * frac / 100)  # (starting guess)
+        a0 = a_Y * (1 + pct_fi * fi_aging_scale / 100)  # (starting guess)
         a_E = least_squares(residuals, [a0], bounds=([1], [500]),
                             args=(y_target, target_rheo)).x[0]
 
@@ -87,7 +87,7 @@ def aging_a_e(frac):
     return results
 
 class BuildModel:
-    def __init__(self, J_max = 0.42, G = 0.48, age = "Y", aging_mechanism = None, Jcrit='cutFB', frac=0.3, kappa=1.0):
+    def __init__(self, J_max = 0.42, G = 0.48, age = "Y", aging_mechanism = None, Jcrit='cutFB', fi_aging_scale=0.3, kappa=1.0):
     
         if aging_mechanism == None:
             aging_mechanism = set()
@@ -187,7 +187,7 @@ class BuildModel:
         if 'FI' in aging_mechanism:
             # a_E at the top of the hierarchy comes from the joint FR + rheobase fit
             # (aging_a_e); it ramps up along the spine hierarchy from 135.5 (MA) / 136 (A).
-            a_fit = aging_a_e(frac)
+            a_fit = aging_a_e(fi_aging_scale)
             a_E_by_age = {
                         'Y': 135 * np.ones(self.num_areas),
                         'MA': np.linspace(135.5, a_fit['MA'], self.num_areas),
