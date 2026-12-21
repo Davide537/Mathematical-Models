@@ -43,6 +43,7 @@ Work is done in Jupyter notebooks that import the Python modules in `WM Model/Ge
   - `Aging Tasks` — aging, lesion, inhibition and distractor experiments.
   - `Analytical Plots` — bifurcations, fixed points, J_crit violins, state diagrams.
   - `Active areas analysis` — active areas per grid point, per-area activation frequency and all-or-none activation on the `FI_spine_cutFB` sweep; caches per-point results as CSVs in `data/` (delete a CSV to recompute).
+  - `FI scale optimization` — sweeps `fi_aging_scale` per `kappa` (`FI_scale_sweep_gen`) to maximize active $(J_{max}, G)$ points per age; results cached as CSVs in `data/`.
   - `State diagram exploration` — scratch exploration of state diagrams.
 - `Diagram and Aging factors/` — notebooks fitting f-I curves (`FR aging`) and spine-density decline (`Spine aging`) that produce the aging parameters hard-coded in `BuildModel`; `Diagram generator.py` writes the network schematic SVG (edit its PARAMETERS block).
 - `data/` — input datasets, `.h5` sweep results (e.g. `heatmap_R_FI_spine_cutFB.h5`, `heatmap_R_LG.h5`), cached analysis CSVs / `flags.pkl`, `tmp/` for sweep jobs, and `unused/` for older files no code reads (whole-brain mesh CSVs, `seeds*`). `Generators/node_pos.mat` (node positions for `brain3d_conn.m`) is loaded by relative path.
@@ -51,6 +52,7 @@ Work is done in Jupyter notebooks that import the Python modules in `WM Model/Ge
   - `Aging plots/` — f-I, rheobase, spine-decline and J_s aging plots.
   - `Fixed points/bifurcations/`, `Fixed points/fp heatmaps/` — analytical results.
   - `Heatmaps/` — `Base/` (incl. `FI+spine/`), `CutFB tests/` (`None`, `cutFB`, `fullcutFB`), `Distractor/`, `Inhibition/`, `Lesion/`, `LG/`.
+  - `Optimization/` — FI-scale and `frac` optimization plots.
   - `Lobes analysis/`, `State diagrams/`, `Young model/` (baseline model figures).
 
 ## Naming conventions (user preference)
