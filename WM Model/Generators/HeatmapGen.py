@@ -137,11 +137,14 @@ def _is_counted(R):
     val, flag = compute_metric(R, 'mean')
     return val > 0 and not flag
 
-def _metric_one(age, J_max, G, mech, trials, kappa, fi_aging_scale, stim=[4, 4.5, 3, 'V1'], n_boot=0):
-    B = bm.BuildModel(J_max=J_max, G=G, aging_mechanism=mech, age=age, kappa=kappa, fi_aging_scale=fi_aging_scale)
+def _metric_one(age, J_max, G, mech, trials, kappa, fi_aging_scale, stim=[4, 4.5, 3, 'V1'], n_boot=0, a_E_top=None):
+    B = bm.BuildModel(J_max=J_max, G=G, aging_mechanism=mech, age=age, kappa=kappa, fi_aging_scale=fi_aging_scale,
+                      a_E_top=a_E_top)
     B.runsim(stim=stim, trials=trials, trial_length=20, save_fac=10)
     val, flag = compute_metric(B.R, 'mean')
     row = {'kappa': kappa, 'fi_aging_scale': fi_aging_scale, 'age': age, 'J_max': J_max, 'G': G, 'val': val, 'flag': flag}
+    if a_E_top is not None:  # only then, so the scale-sweep CSV columns stay unchanged
+        row['a_E_top'] = a_E_top
     if n_boot:  # P(point counted) when the trials are resampled with replacement
         idx = np.random.default_rng().integers(0, trials, size=(n_boot, trials))
         row['p_boot'] = np.mean([_is_counted(B.R[:, :, i]) for i in idx])
@@ -166,6 +169,28 @@ def FI_scale_sweep_gen(kappas, scales, csv_path, trials=25, mech={'FI', 'spine',
             delayed(_metric_one)(age, j_max, G, mech, trials, kappa, fi_aging_scale)
             for age, j_max, G in product(ages, j_maxes, Gs))
         pd.DataFrame(rows).to_csv(csv_path, mode='a', header=not Path(csv_path).exists(), index=False)
+
+def FI_a_sweep_gen(a_grid, csv_path, trials=25, mech={'FI', 'spine', 'LG'}, n_jobs=-1):
+    """
+    Like FI_scale_sweep_gen, but sets the top-of-hierarchy a_E [Hz/nA] of each age directly
+    (BuildModel's a_E_top) instead of through fi_aging_scale. MA and A runs are independent, so each
+    age has its own grid: a_grid = {kappa: {age: [a_E_top, ...]}}. Resumes on (kappa, age, a_E_top).
+    """
+    j_maxes = [round(i * 0.01 + 0.21, 2) for i in range(31)]
+    Gs      = [round(j * 0.02 + 0.2,  2) for j in range(16)]
+    done = pd.read_csv(csv_path)[['kappa', 'age', 'a_E_top']].drop_duplicates() if Path(csv_path).exists() else None
+
+    for kappa, by_age in a_grid.items():
+        for age, a_tops in by_age.items():
+            for a_top in a_tops:
+                if done is not None and ((done.kappa == kappa) & (done.age == age) & np.isclose(done.a_E_top, a_top)).any():
+                    continue
+                print(f"kappa = {kappa:g}, {age}: a_E_top = {a_top:g}", flush=True)
+                rows = Parallel(n_jobs=n_jobs, backend='loky')(
+                    delayed(_metric_one)(age, j_max, G, mech, trials, kappa, FI_AGING_SCALE_DEFAULT, a_E_top=a_top)
+                    for j_max, G in product(j_maxes, Gs))
+                pd.DataFrame(rows).drop(columns='fi_aging_scale').to_csv(  # unused when a_E_top is set
+                    csv_path, mode='a', header=not Path(csv_path).exists(), index=False)
 
 def FI_scale_noise_gen(kappa, scales, n_reps, csv_path, trials=50, n_boot=200, mech={'FI', 'spine', 'LG'},
                        ages=['MA', 'A'], n_jobs=-1):

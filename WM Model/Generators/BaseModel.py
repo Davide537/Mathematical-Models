@@ -87,7 +87,7 @@ def aging_a_e(fi_aging_scale):
     return results
 
 class BuildModel:
-    def __init__(self, J_max = 0.42, G = 0.48, age = "Y", aging_mechanism = None, Jcrit='cutFB', fi_aging_scale=0.3, kappa=1.0):
+    def __init__(self, J_max = 0.42, G = 0.48, age = "Y", aging_mechanism = None, Jcrit='cutFB', fi_aging_scale=0.3, kappa=1.0, a_E_top=None):
     
         if aging_mechanism == None:
             aging_mechanism = set()
@@ -187,7 +187,10 @@ class BuildModel:
         if 'FI' in aging_mechanism:
             # a_E at the top of the hierarchy comes from the joint FR + rheobase fit
             # (aging_a_e); it ramps up along the spine hierarchy from 135.5 (MA) / 136 (A).
-            a_fit = aging_a_e(fi_aging_scale)
+            # a_E_top [Hz/nA] sets the top value of this age directly, bypassing the fit
+            a_fit = dict(aging_a_e(fi_aging_scale))  # copy: aging_a_e is cached
+            if a_E_top is not None:
+                a_fit[age] = a_E_top
             a_E_by_age = {
                         'Y': 135 * np.ones(self.num_areas),
                         'MA': np.linspace(135.5, a_fit['MA'], self.num_areas),
